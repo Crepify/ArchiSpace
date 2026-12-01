@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef } from "react";
+import Link from "next/link";
 import { motion, useMotionValue, useSpring } from "framer-motion";
-import { ArrowDown, FileText, Github } from "lucide-react";
-import { profile } from "@/data/content";
+import { ArrowDown, Calculator, FileText, Github } from "lucide-react";
+import { useSiteContent } from "@/hooks/useSiteContent";
 import DeskStage from "./DeskStage";
 
 const fadeUp = {
@@ -37,6 +38,8 @@ function Magnetic({ children }: { children: React.ReactNode }) {
 }
 
 export default function Hero() {
+  const { profile } = useSiteContent();
+
   return (
     <section id="top" className="relative overflow-hidden pb-24 pt-36 sm:pt-40">
       <div className="blob left-[-6rem] top-[-4rem] h-80 w-80 bg-accent/[0.07]" aria-hidden="true" />
@@ -77,7 +80,12 @@ export default function Hero() {
             </a>
           </Magnetic>
           <Magnetic>
-            <a href={"/resume"} className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-6 py-3 text-sm text-white/85 backdrop-blur-md transition hover:bg-white/[0.08]">
+            <Link href="/tools" className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-6 py-3 text-sm text-white/85 backdrop-blur-md transition hover:bg-white/[0.08]">
+              <Calculator size={15} className="text-accent" /> Marks OCR &amp; Relative SGPA
+            </Link>
+          </Magnetic>
+          <Magnetic>
+            <a href="/resume" className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-6 py-3 text-sm text-white/85 backdrop-blur-md transition hover:bg-white/[0.08]">
               <FileText size={15} /> Résumé
             </a>
           </Magnetic>
