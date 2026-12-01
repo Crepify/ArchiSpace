@@ -3,9 +3,11 @@
 import { motion } from "framer-motion";
 import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
-import { projects } from "@/data/content";
+import { useSiteContent } from "@/hooks/useSiteContent";
 
 export default function WorkBento() {
+  const { projects } = useSiteContent();
+
   return (
     <section id="work" className="relative mx-auto max-w-6xl scroll-mt-28 px-5 py-24">
       <motion.div
@@ -29,7 +31,7 @@ export default function WorkBento() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-60px" }}
             transition={{ duration: 0.55, delay: (i % 2) * 0.08 }}
-            className={`group overflow-hidden rounded-4xl border border-white/10 bg-panel transition duration-300 hover:-translate-y-1 hover:border-white/25 ${p.span}`}
+            className={`group overflow-hidden rounded-4xl border border-white/10 bg-panel transition duration-300 hover:-translate-y-1 hover:border-white/25 ${p.span || "md:col-span-6"}`}
           >
             <div className="relative aspect-[16/9] overflow-hidden">
               <Image
@@ -59,7 +61,7 @@ export default function WorkBento() {
                   rel="noreferrer"
                   className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-accent transition hover:gap-2.5"
                 >
-                  {p.urlLabel} <ArrowUpRight size={15} />
+                  {p.urlLabel || "Open project"} <ArrowUpRight size={15} />
                 </a>
               )}
             </div>

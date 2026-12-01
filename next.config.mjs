@@ -1,11 +1,26 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  experimental: {
+    serverComponentsExternalPackages: ["tesseract.js", "@tesseract.js-data/eng", "sharp"],
+    outputFileTracingIncludes: {
+      "/api/ocr-marks": [
+        "./node_modules/@tesseract.js-data/eng/**/*",
+        "./node_modules/tesseract.js/**/*",
+        "./node_modules/tesseract.js-core/**/*",
+      ],
+    },
+  },
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "**.supabase.co",
+      },
+    ],
+  },
   async rewrites() {
     return [
-      { source: "/tools", destination: "/legacy/tools.html" },
-      { source: "/owner", destination: "/legacy/owner.html" },
-      { source: "/share", destination: "/legacy/share.html" },
       { source: "/resume", destination: "/legacy/resume.html" },
     ];
   },
@@ -18,4 +33,5 @@ const nextConfig = {
     ];
   },
 };
+
 export default nextConfig;
