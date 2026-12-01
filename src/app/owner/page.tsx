@@ -35,6 +35,7 @@ import {
   Download,
   Copy,
   Sparkles,
+  FileText,
 } from "lucide-react";
 
 type WorkspaceNote = {
@@ -68,6 +69,48 @@ type ShareRecord = {
   created_at: string;
   expires_at: string | null;
   revoked_at: string | null;
+};
+
+type CollabInviteRecord = {
+  id: string;
+  sender_name: string;
+  sender_contact: string;
+  role_type: string;
+  project_interest: string;
+  pitch: string;
+  status: "unread" | "reviewed" | "archived";
+  created_at: string;
+};
+
+type OwnerBuildLog = {
+  id: string;
+  slug: string;
+  title: string;
+  tag: string;
+  read_time: string;
+  summary: string;
+  body: string;
+  code_snippet: string;
+  published: boolean;
+  sort_order: number;
+};
+
+type OwnerGuestbookEntry = {
+  id: string;
+  handle: string;
+  role_badge: string;
+  message: string;
+  sig_hash: string;
+  approved: boolean;
+  created_at: string;
+};
+
+type OwnerStudySession = {
+  id: string;
+  course_code: string;
+  duration_mins: number;
+  notes: string;
+  completed_at: string;
 };
 
 const createInitialWorkspace = (): PrivateWorkspaceData => ({
@@ -109,7 +152,16 @@ export default function OwnerPage() {
   const [authMessage, setAuthMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   // Owner dashboard states
-  const [activeTab, setActiveTab] = useState<"marks" | "attendance" | "cms" | "notes">("marks");
+  const [activeTab, setActiveTab] = useState<"marks" | "attendance" | "cms" | "notes" | "invites" | "logs" | "guestbook">("marks");
+  const [invites, setInvites] = useState<CollabInviteRecord[]>([]);
+  const [buildLogs, setBuildLogs] = useState<OwnerBuildLog[]>([]);
+  const [guestbookRows, setGuestbookRows] = useState<OwnerGuestbookEntry[]>([]);
+  const [studyRows, setStudyRows] = useState<OwnerStudySession[]>([]);
+  const [newLogTitle, setNewLogTitle] = useState("");
+  const [newLogTag, setNewLogTag] = useState("BACKEND · SYSTEMS");
+  const [newLogSummary, setNewLogSummary] = useState("");
+  const [newLogBody, setNewLogBody] = useState("");
+  const [newLogSnippet, setNewLogSnippet] = useState("");
   const [workspace, setWorkspace] = useState<PrivateWorkspaceData>(createInitialWorkspace);
   const [revision, setRevision] = useState<number>(0);
   const [dirty, setDirty] = useState(false);
@@ -179,6 +231,35 @@ export default function OwnerPage() {
       .select("id, title, created_at, expires_at, revoked_at")
       .order("created_at", { ascending: false });
     if (shareRows) setShares(shareRows as ShareRecord[]);
+
+    // 4. Load 404 Error Found collaboration invites
+    const { data: inviteRows } = await supabase
+      .from("archispace_collab_invites")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (inviteRows) setInvites(inviteRows as CollabInviteRecord[]);
+
+    // 5. Load Engineering Build Logs
+    const { data: logRows } = await supabase
+      .from("archispace_build_logs")
+      .select("*")
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: false });
+    if (logRows) setBuildLogs(logRows as OwnerBuildLog[]);
+
+    // 6. Load Guestbook entries & Pomodoro Study Sessions
+    const { data: gbRows } = await supabase
+      .from("archispace_guestbook")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (gbRows) setGuestbookRows(gbRows as OwnerGuestbookEntry[]);
+
+    const { data: stRows } = await supabase
+      .from("archispace_study_sessions")
+      .select("*")
+      .order("completed_at", { ascending: false })
+      .limit(30);
+    if (stRows) setStudyRows(stRows as OwnerStudySession[]);
   }, []);
 
   const verifyCurrentSession = useCallback(async () => {
@@ -826,6 +907,13 @@ export default function OwnerPage() {
           { id: "attendance", label: "Attendance & Tasks", icon: CalendarCheck },
           { id: "cms", label: "Site & Certificates CMS", icon: Award },
           { id: "notes", label: "Private Notes & Shares", icon: BookOpen },
+          {
+            id: "invites",
+            label: `404 Collab Inbox${invites.filter((x) => x.status === "unread").length ? ` (${invites.filter((x) => x.status === "unread").length})` : ""}`,
+            icon: Mail,
+          },
+          { id: "logs", label: `Build Logs (${buildLogs.length})`, icon: FileText },
+          { id: "guestbook", label: `Guestbook & Sprints (${guestbookRows.length})`, icon: ShieldCheck },
         ].map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -1430,6 +1518,313 @@ export default function OwnerPage() {
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: 404 ERROR FOUND COLLAB INBOX */}
+      {activeTab === "invites" && (
+        <div className="space-y-4 rounded-4xl border border-white/10 bg-panel p-6 sm:p-8">
+          <div>
+            <p className="font-mono text-[10px] tracking-[0.22em] text-accent">
+              404 ERROR FOUND · PRIVATE COLLABORATION &amp; MENTORSHIP INBOX
+            </p>
+            <h2 className="mt-1 text-xl font-semibold">Incoming Co-Builder &amp; Mentor Notes ({invites.length})</h2>
+          </div>
+
+          {invites.length === 0 ? (
+            <p className="rounded-3xl border border-dashed border-white/10 py-10 text-center text-xs text-white/45">
+              No collaboration pitches yet. Submissions from the public &ldquo;404 Error Found&rdquo; Co-Builder Lab appear here privately.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {invites.map((inv) => (
+                <article
+                  key={inv.id}
+                  className={`rounded-3xl border p-5 ${
+                    inv.status === "unread"
+                      ? "border-accent/40 bg-accent/[0.06]"
+                      : "border-white/10 bg-black/35"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-white">{inv.sender_name}</span>
+                        <span className="rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-[10.5px] text-accent">
+                          {inv.sender_contact}
+                        </span>
+                        <span className="rounded-full bg-sky2/15 px-2.5 py-0.5 font-mono text-[10px] text-sky2">
+                          {inv.role_type} · {inv.project_interest}
+                        </span>
+                      </div>
+                      <p className="mt-1 font-mono text-[10px] text-white/40">
+                        {new Date(inv.created_at).toLocaleString()}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {inv.status === "unread" && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const supabase = getSupabaseBrowserClient();
+                            await supabase
+                              .from("archispace_collab_invites")
+                              .update({ status: "reviewed" })
+                              .eq("id", inv.id);
+                            setInvites((prev) =>
+                              prev.map((x) => (x.id === inv.id ? { ...x, status: "reviewed" } : x)),
+                            );
+                          }}
+                          className="rounded-full bg-accent px-3 py-1 text-[11px] font-medium text-black"
+                        >
+                          Mark reviewed
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const supabase = getSupabaseBrowserClient();
+                          await supabase.from("archispace_collab_invites").delete().eq("id", inv.id);
+                          setInvites((prev) => prev.filter((x) => x.id !== inv.id));
+                        }}
+                        className="rounded-full border border-red-400/30 px-2.5 py-1 text-[11px] text-red-300 hover:bg-red-500/15"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                  <p className="mt-3 whitespace-pre-wrap text-xs leading-relaxed text-white/85">
+                    {inv.pitch}
+                  </p>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 6: ENGINEERING BUILD LOGS CMS */}
+      {activeTab === "logs" && (
+        <div className="space-y-6">
+          <div className="rounded-4xl border border-white/10 bg-panel p-6 sm:p-8">
+            <p className="font-mono text-[10px] tracking-[0.22em] text-accent">
+              ENGINEERING FIELD NOTES · PUBLISH TO /#LOGS
+            </p>
+            <h2 className="mt-1 text-xl font-semibold">Write a New Engineering Build Log</h2>
+
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <input
+                value={newLogTitle}
+                onChange={(e) => setNewLogTitle(e.target.value)}
+                placeholder="Log title (e.g. Scaling Supabase Realtime)"
+                className="rounded-2xl border border-white/10 bg-black/40 px-4 py-2.5 text-xs text-white outline-none focus:border-accent sm:col-span-2"
+              />
+              <input
+                value={newLogTag}
+                onChange={(e) => setNewLogTag(e.target.value)}
+                placeholder="Tag (e.g. PYTORCH · MIL)"
+                className="rounded-2xl border border-white/10 bg-black/40 px-4 py-2.5 font-mono text-xs text-white outline-none focus:border-accent"
+              />
+            </div>
+
+            <input
+              value={newLogSummary}
+              onChange={(e) => setNewLogSummary(e.target.value)}
+              placeholder="One-line executive summary shown on the collapsed card"
+              className="mt-3 w-full rounded-2xl border border-white/10 bg-black/40 px-4 py-2.5 text-xs text-white outline-none focus:border-accent"
+            />
+
+            <textarea
+              rows={4}
+              value={newLogBody}
+              onChange={(e) => setNewLogBody(e.target.value)}
+              placeholder="Full engineering writeup (separate paragraphs with a blank line)..."
+              className="mt-3 w-full rounded-2xl border border-white/10 bg-black/40 p-4 text-xs leading-relaxed text-white outline-none focus:border-accent"
+            />
+
+            <textarea
+              rows={3}
+              value={newLogSnippet}
+              onChange={(e) => setNewLogSnippet(e.target.value)}
+              placeholder="Optional implementation code snippet..."
+              className="mt-3 w-full rounded-2xl border border-white/10 bg-black/55 p-4 font-mono text-xs text-accent outline-none focus:border-accent"
+            />
+
+            <button
+              type="button"
+              onClick={async () => {
+                if (!newLogTitle.trim() || !newLogSummary.trim() || !newLogBody.trim()) return;
+                const slug =
+                  newLogTitle
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, "-")
+                    .replace(/^-|-$/g, "") +
+                  "-" +
+                  Date.now().toString(36).slice(-4);
+                const supabase = getSupabaseBrowserClient();
+                const { data } = await supabase
+                  .from("archispace_build_logs")
+                  .insert({
+                    slug,
+                    title: newLogTitle.trim(),
+                    tag: newLogTag.trim() || "BACKEND",
+                    read_time: "3 MIN READ",
+                    summary: newLogSummary.trim(),
+                    body: newLogBody.trim(),
+                    code_snippet: newLogSnippet,
+                    published: true,
+                    sort_order: buildLogs.length + 1,
+                  })
+                  .select("*")
+                  .single();
+                if (data) {
+                  setBuildLogs((prev) => [data as OwnerBuildLog, ...prev]);
+                  setNewLogTitle("");
+                  setNewLogSummary("");
+                  setNewLogBody("");
+                  setNewLogSnippet("");
+                }
+              }}
+              className="mt-4 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-xs font-semibold text-black transition hover:brightness-110"
+            >
+              <Plus size={14} /> Publish Field Note
+            </button>
+          </div>
+
+          <div className="space-y-3 rounded-4xl border border-white/10 bg-panel p-6 sm:p-8">
+            <h3 className="text-base font-semibold">Published &amp; Draft Logs ({buildLogs.length})</h3>
+            {buildLogs.map((log) => (
+              <div
+                key={log.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-white/10 bg-black/35 px-4 py-3.5 text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 font-mono text-[10px]">
+                    <span className="text-accent">{log.tag}</span>
+                    <span className={log.published ? "text-emerald-300" : "text-amber-300"}>
+                      {log.published ? "● LIVE" : "○ HIDDEN"}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 font-semibold text-white">{log.title}</p>
+                  <p className="mt-0.5 truncate text-white/55">{log.summary}</p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const supabase = getSupabaseBrowserClient();
+                      const nextPub = !log.published;
+                      await supabase
+                        .from("archispace_build_logs")
+                        .update({ published: nextPub })
+                        .eq("id", log.id);
+                      setBuildLogs((prev) =>
+                        prev.map((x) => (x.id === log.id ? { ...x, published: nextPub } : x)),
+                      );
+                    }}
+                    className="rounded-full border border-white/15 px-3 py-1 text-[11px] text-white/80 hover:border-accent/45"
+                  >
+                    {log.published ? "Hide" : "Publish"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const supabase = getSupabaseBrowserClient();
+                      await supabase.from("archispace_build_logs").delete().eq("id", log.id);
+                      setBuildLogs((prev) => prev.filter((x) => x.id !== log.id));
+                    }}
+                    className="rounded-full border border-red-400/30 px-3 py-1 text-[11px] text-red-300 hover:bg-red-500/15"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 7: GUESTBOOK MODERATION & POMODORO STUDY SPRINTS */}
+      {activeTab === "guestbook" && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="space-y-3 rounded-4xl border border-white/10 bg-panel p-6 sm:p-8 lg:col-span-7">
+            <h2 className="text-lg font-semibold">Builder Guestbook Moderation ({guestbookRows.length})</h2>
+            <p className="text-xs text-mist">
+              Approve, hide, or delete visitor entries signed via the homepage or <code>zsh sign</code> command.
+            </p>
+            {guestbookRows.map((g) => (
+              <div
+                key={g.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/35 px-4 py-3 text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 font-mono text-[10px]">
+                    <span className="font-semibold text-accent">{g.handle}</span>
+                    <span className="text-white/45">{g.role_badge}</span>
+                    <span className="text-white/30">#{g.sig_hash}</span>
+                    <span className={g.approved ? "text-emerald-300" : "text-amber-300"}>
+                      {g.approved ? "● VISIBLE" : "○ HIDDEN"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-white/85">{g.message}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const supabase = getSupabaseBrowserClient();
+                      const next = !g.approved;
+                      await supabase.from("archispace_guestbook").update({ approved: next }).eq("id", g.id);
+                      setGuestbookRows((prev) =>
+                        prev.map((x) => (x.id === g.id ? { ...x, approved: next } : x)),
+                      );
+                    }}
+                    className="rounded-full border border-white/15 px-3 py-1 text-[11px] text-white/80 hover:border-accent/45"
+                  >
+                    {g.approved ? "Hide" : "Approve"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const supabase = getSupabaseBrowserClient();
+                      await supabase.from("archispace_guestbook").delete().eq("id", g.id);
+                      setGuestbookRows((prev) => prev.filter((x) => x.id !== g.id));
+                    }}
+                    className="rounded-full border border-red-400/30 px-3 py-1 text-[11px] text-red-300 hover:bg-red-500/15"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="space-y-3 rounded-4xl border border-white/10 bg-panel p-6 sm:p-8 lg:col-span-5">
+            <h2 className="text-lg font-semibold">Pomodoro Study Sprints ({studyRows.length})</h2>
+            <p className="text-xs text-mist">
+              Private deep-work sessions synced from the 3D Desk &amp; <code>/tools</code> Pomodoro timer.
+            </p>
+            {studyRows.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-white/10 p-4 text-xs text-white/45">
+                Complete a Pomodoro sprint while logged into <code>/owner</code> to see cloud-synced sessions here.
+              </p>
+            ) : (
+              studyRows.map((s) => (
+                <div
+                  key={s.id}
+                  className="flex items-center justify-between rounded-2xl border border-white/10 bg-black/35 px-4 py-2.5 font-mono text-xs"
+                >
+                  <span className="font-semibold text-accent">{s.course_code}</span>
+                  <span className="text-white/80">{s.duration_mins} mins</span>
+                  <span className="text-[10px] text-white/40">
+                    {new Date(s.completed_at).toLocaleDateString()}
+                  </span>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}
