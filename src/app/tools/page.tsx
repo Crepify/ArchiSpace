@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import AmritaAcademicWorkbench from "@/components/AmritaAcademicWorkbench";
 import SectionGTimetable from "@/components/SectionGTimetable";
+import PomodoroStudyPanel from "@/components/PomodoroStudyPanel";
 import { createDefaultSem1Courses, type CourseRecord } from "@/lib/amrita-grading";
 import { Calculator, Clock, Lock } from "lucide-react";
 
@@ -40,6 +41,8 @@ export default function ToolsPage() {
           </Link>
         </div>
       </div>
+
+      <PomodoroStudyPanel />
 
       <AmritaAcademicWorkbench mode="public" courses={courses} onCoursesChange={setCourses} />
 

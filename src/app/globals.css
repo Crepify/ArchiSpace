@@ -54,3 +54,17 @@ body {
   mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, black 30%, transparent 75%);
   -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, black 30%, transparent 75%);
 }
+
+/* Crisp 1-page ATS / Recruiter print layout for /resume */
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm 12mm;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+}
+

@@ -3,6 +3,8 @@ import "@fontsource-variable/inter";
 import "./globals.css";
 import DockNav from "@/components/DockNav";
 import CommandPalette from "@/components/CommandPalette";
+import ArchitectureInspectorModal from "@/components/ArchitectureInspectorModal";
+import GlobalSoundController from "@/components/GlobalSoundController";
 import { SiteContentProvider } from "@/hooks/useSiteContent";
 
 export const metadata: Metadata = {
@@ -34,8 +36,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className="min-h-screen bg-ink font-sans">
         <SiteContentProvider>
+          <GlobalSoundController />
           <DockNav />
           <CommandPalette />
+          <ArchitectureInspectorModal />
           {children}
         </SiteContentProvider>
       </body>

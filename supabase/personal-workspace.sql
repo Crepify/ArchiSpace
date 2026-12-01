@@ -246,3 +246,142 @@ create policy "Owner manages crowd marks"
   using (public.is_archispace_owner())
   with check (public.is_archispace_owner());
 
+-- 9. 404 Error Found — Private Collaboration & Mentorship Inbox
+create table if not exists public.archispace_collab_invites (
+  id uuid primary key default gen_random_uuid(),
+  sender_name text not null check (char_length(trim(sender_name)) between 2 and 80),
+  sender_contact text not null check (char_length(trim(sender_contact)) between 3 and 120),
+  role_type text not null default 'Hackathon Teammate' check (char_length(trim(role_type)) between 2 and 50),
+  project_interest text not null default 'CivicEye' check (char_length(trim(project_interest)) between 2 and 60),
+  pitch text not null check (char_length(trim(pitch)) between 10 and 1200),
+  status text not null default 'unread' check (status in ('unread', 'reviewed', 'archived')),
+  created_at timestamptz not null default now()
+);
+
+alter table public.archispace_collab_invites enable row level security;
+revoke all on public.archispace_collab_invites from anon;
+grant select, insert, update, delete on public.archispace_collab_invites to authenticated;
+
+drop policy if exists "Owner manages collab invites" on public.archispace_collab_invites;
+create policy "Owner manages collab invites"
+  on public.archispace_collab_invites
+  for all
+  to authenticated
+  using (public.is_archispace_owner())
+  with check (public.is_archispace_owner());
+
+-- 10. Engineering Build Logs / Field Notes (Public Read + Sole-Owner Write)
+create table if not exists public.archispace_build_logs (
+  id uuid primary key default gen_random_uuid(),
+  slug text not null unique,
+  title text not null,
+  tag text not null default 'BACKEND · ML',
+  read_time text not null default '3 MIN READ',
+  summary text not null,
+  body text not null,
+  code_snippet text not null default '',
+  published boolean not null default true,
+  sort_order int not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.archispace_build_logs enable row level security;
+grant select on public.archispace_build_logs to anon, authenticated;
+grant insert, update, delete on public.archispace_build_logs to authenticated;
+
+drop policy if exists "Public reads published build logs" on public.archispace_build_logs;
+create policy "Public reads published build logs"
+  on public.archispace_build_logs
+  for select
+  to anon, authenticated
+  using (published = true or public.is_archispace_owner());
+
+drop policy if exists "Owner manages build logs" on public.archispace_build_logs;
+create policy "Owner manages build logs"
+  on public.archispace_build_logs
+  for all
+  to authenticated
+  using (public.is_archispace_owner())
+  with check (public.is_archispace_owner());
+
+-- ------------------------------------------------------------
+-- 11. BUILDER TELEMETRY GUESTBOOK & POMODORO STUDY SESSIONS
+-- ------------------------------------------------------------
+create table if not exists public.archispace_guestbook (
+  id uuid primary key default gen_random_uuid(),
+  handle text not null check (char_length(trim(handle)) between 2 and 40),
+  role_badge text not null default 'Builder' check (char_length(trim(role_badge)) <= 40),
+  message text not null check (char_length(trim(message)) between 3 and 240),
+  sig_hash text not null,
+  approved boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+alter table public.archispace_guestbook enable row level security;
+revoke all on public.archispace_guestbook from anon, authenticated;
+grant select on public.archispace_guestbook to anon, authenticated;
+grant update, delete on public.archispace_guestbook to authenticated;
+
+drop policy if exists "Public reads approved guestbook" on public.archispace_guestbook;
+create policy "Public reads approved guestbook"
+  on public.archispace_guestbook
+  for select
+  to anon, authenticated
+  using (approved = true or public.is_archispace_owner());
+
+drop policy if exists "Owner moderates guestbook" on public.archispace_guestbook;
+create policy "Owner moderates guestbook"
+  on public.archispace_guestbook
+  for all
+  to authenticated
+  using (public.is_archispace_owner())
+  with check (public.is_archispace_owner());
+
+create or replace function public.sign_archispace_guestbook(
+  p_handle text,
+  p_message text,
+  p_badge text default 'Builder'
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_id uuid;
+  v_sig text;
+begin
+  v_sig := substr(md5(trim(p_handle) || ':' || trim(p_message) || ':' || extract(epoch from now())::text), 1, 10);
+  insert into public.archispace_guestbook (handle, role_badge, message, sig_hash, approved)
+  values (trim(p_handle), coalesce(nullif(trim(p_badge), ''), 'Builder'), trim(p_message), v_sig, true)
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
+grant execute on function public.sign_archispace_guestbook(text, text, text) to anon, authenticated;
+
+create table if not exists public.archispace_study_sessions (
+  id uuid primary key default gen_random_uuid(),
+  course_code text not null check (char_length(trim(course_code)) <= 24),
+  duration_mins int not null check (duration_mins between 1 and 240),
+  notes text not null default '',
+  completed_at timestamptz not null default now()
+);
+
+alter table public.archispace_study_sessions enable row level security;
+revoke all on public.archispace_study_sessions from anon, authenticated;
+grant select, insert, update, delete on public.archispace_study_sessions to authenticated;
+
+drop policy if exists "Sole owner study sessions" on public.archispace_study_sessions;
+create policy "Sole owner study sessions"
+  on public.archispace_study_sessions
+  for all
+  to authenticated
+  using (public.is_archispace_owner())
+  with check (public.is_archispace_owner());
+
+
+
+
